@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Expense Tracker</title>
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Expense Tracker">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f766e'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%A7%BE%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --brand: #0f766e; --brand-dark: #115e59; --bg: #f6f7f8; --card: #ffffff;
+    --text: #1f2937; --muted: #6b7280; --line: #e5e7eb; --danger: #b91c1c; --ok: #15803d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  header {
+    background: var(--brand); color: #fff; padding: 14px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  header h1 { font-size: 17px; letter-spacing: .06em; }
+  header button { background: none; border: none; color: #fff; font-size: 20px; padding: 4px 6px; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .banner { font-size: 13px; color: var(--muted); background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+  .bigbtn {
+    display: block; width: 100%; padding: 18px; margin-bottom: 12px;
+    font-size: 17px; font-weight: 600; border-radius: 14px; border: none;
+    background: var(--brand); color: #fff; text-align: center; cursor: pointer;
+  }
+  .bigbtn.secondary { background: #fff; color: var(--brand-dark); border: 1.5px solid var(--brand); }
+  .bigbtn:active { background: var(--brand-dark); }
+  .bigbtn:disabled { opacity: .5; pointer-events: none; }
+  .ghost { background: none; border: none; color: var(--muted); font-size: 14px; text-decoration: underline; display: block; margin: 8px auto; cursor: pointer; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+  input, select {
+    width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fff; color: var(--text);
+  }
+  .row2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; }
+  .thumb { width: 100%; max-height: 180px; object-fit: contain; border-radius: 10px; background: #eef0f1; }
+  .spin {
+    width: 34px; height: 34px; margin: 18px auto; border-radius: 50%;
+    border: 4px solid var(--line); border-top-color: var(--brand); animation: sp 0.8s linear infinite;
+  }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .center { text-align: center; color: var(--muted); font-size: 14px; }
+  .err { color: var(--danger); background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; white-space: pre-wrap; }
+  .note { color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-top: 10px; }
+  .done { text-align: center; padding: 24px 8px; }
+  .done .mark { font-size: 44px; }
+  .done p { margin: 10px 0 4px; font-size: 16px; }
+  .done small { color: var(--muted); white-space: pre-line; display: block; line-height: 1.6; }
+  .hidden { display: none !important; }
+  dialog {
+    border: none; border-radius: 14px; padding: 20px; width: min(92vw, 480px);
+    margin: auto;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h2 { font-size: 16px; margin-bottom: 4px; }
+  dialog p { font-size: 12.5px; color: var(--muted); }
+  .conf { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill { flex: 1 1 44%; min-height: 48px; padding: 10px 8px; text-align: center; border: 1.5px solid var(--line); border-radius: 12px; font-size: 15px;
+    background: #fff; color: var(--text); display: flex; flex-direction: column; justify-content: center; cursor: pointer; }
+  .pill.on { border-color: var(--brand); color: var(--brand-dark); font-weight: 700; background: #e6f4f1; }
+  .pill small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 400; }
+  .items { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .items .r { display: grid; grid-template-columns: 1.2fr .75fr 1.2fr 22px; gap: 5px; padding: 6px; border-top: 1px solid var(--line); align-items: center; }
+  .items .r:first-child { border-top: none; font-size: 11px; color: var(--muted); padding: 8px; }
+  .items input, .items select { padding: 8px 6px; font-size: 15px; }
+  .items select { padding: 8px 2px; font-size: 14px; }
+  .items input.num { text-align: right; }
+  .items .del { background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+  .sum { font-size: 13px; margin-top: 6px; color: var(--ok); }
+  .sum.bad { color: var(--danger); }
+  .add { background: none; border: none; font-size: 14px; color: var(--brand-dark); margin-top: 8px; cursor: pointer; padding: 4px 0; }
+  .under { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin: 4px 2px 0; }
+  .pending { font-size: 14px; color: var(--text); margin-top: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧾 Expense Tracker</h1>
+  <button id="btnSettings" aria-label="設定">⚙️</button>
+</header>
+<main>
+  <div id="demoBanner" class="banner hidden">
+    デモモードです（まだつないでいません）。⚙️ から URL と合言葉を入れると、候補のタブに送れます。
+  </div>
+  <div id="errBox" class="err hidden"></div>
+
+  <!-- 撮影 -->
+  <section id="viewIdle">
+    <button class="bigbtn" id="btnCamera">📷 レシートを撮る</button>
+    <button class="bigbtn secondary" id="btnLibrary">🖼 写真から選ぶ</button>
+    <button class="ghost hidden" id="btnDemo">デモで流れを見る（写真なし）</button>
+    <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden">
+    <input type="file" id="fileLibrary" accept="image/*" class="hidden">
+  </section>
+
+  <!-- 解析中 -->
+  <section id="viewAnalyzing" class="hidden">
+    <div class="card">
+      <img id="thumbA" class="thumb" alt="">
+      <div class="spin"></div>
+      <p class="center">レシートを読み取っています…</p>
+    </div>
+  </section>
+
+  <!-- 確認・修正 -->
+  <section id="viewReview" class="hidden">
+    <div class="card">
+      <img id="thumbR" class="thumb" alt="">
+      <label>日付</label>
+      <input type="date" id="fDate">
+      <label>店</label>
+      <input type="text" id="fItem" autocomplete="off">
+      <div class="row2">
+        <div>
+          <label>金額</label>
+          <input type="number" id="fAmount" inputmode="decimal" step="any" min="0">
+        </div>
+        <div>
+          <label>通貨</label>
+          <select id="fCurrency">
+            <option>TWD</option><option>JPY</option><option>USD</option><option>EUR</option>
+          </select>
+        </div>
+      </div>
+      <label>払い方（必ず1つ）</label>
+      <div class="pills" id="fPay">
+        <button type="button" class="pill" data-v="現金">現金</button>
+        <button type="button" class="pill" data-v="カード">カード</button>
+        <button type="button" class="pill" data-v="チャージ残高から">チャージ残高から<small>悠遊カード・スタバのカード</small></button>
+        <button type="button" class="pill" data-v="不明">不明</button>
+      </div>
+      <label>カテゴリ</label>
+      <select id="fCategory"></select>
+      <label>場所の種類（コンビニ・スーパー・カフェ など）</label>
+      <input type="text" id="fPlace" list="placeKinds" autocomplete="off">
+      <datalist id="placeKinds"></datalist>
+      <label>品目の種類（1種類のとき。混ざっていれば下の内訳で）</label>
+      <select id="fGoods"></select>
+      <label>内訳（品名ごとの金額）</label>
+      <div class="items" id="fItems"><div class="r"><span>品名</span><span>金額</span><span>品目の種類</span><span></span></div></div>
+      <div class="sum hidden" id="fSum"></div>
+      <button type="button" class="add" id="btnAddRow">＋ 行を足す</button>
+      <label>發票番号（あれば）</label>
+      <input type="text" id="fInvoice" placeholder="AB-12345678" autocomplete="off" autocapitalize="characters">
+      <label>メモ（任意）</label>
+      <input type="text" id="fNote" placeholder="例: 友達と／仕事" autocomplete="off">
+      <div id="aiNote" class="note hidden"></div>
+      <div id="aiConf" class="conf"></div>
+    </div>
+    <button class="bigbtn" id="btnRecord">📤 候補として送る</button>
+    <button class="bigbtn secondary" id="btnRedo">やり直す</button>
+    <p class="under">送った物は「候補」のタブに入ります。記録台帳に入るのは、Claude Code で確かめて Hiro が「はい」と言った後です。</p>
+  </section>
+
+  <!-- 記録中 -->
+  <section id="viewSaving" class="hidden">
+    <div class="card"><div class="spin"></div><p class="center">候補として送っています…</p></div>
+  </section>
+
+  <!-- 完了 -->
+  <section id="viewDone" class="hidden">
+    <div class="card done">
+      <div class="mark">✅</div>
+      <p id="doneMsg">候補として送りました</p>
+      <small id="doneDetail"></small>
+      <div id="doneSame" class="note hidden"></div>
+      <div id="donePending" class="pending hidden"></div>
+    </div>
+    <button class="bigbtn" id="btnAgain">📷 続けて撮る</button>
+  </section>
+</main>
+
+<!-- 設定 -->
+<dialog id="dlgSettings">
+  <h2>接続設定</h2>
+  <p>この端末にだけ保存されます。この合言葉でできるのは候補を送るまでです。</p>
+  <label>シートのプログラムの URL</label>
+  <input type="url" id="cfgUrl" placeholder="https://script.google.com/macros/s/…/exec">
+  <label>合言葉（候補を送るためのもの・API_TOKEN）</label>
+  <input type="text" id="cfgToken" autocomplete="off">
+  <div style="display:flex; gap:10px; margin-top:16px;">
+    <button class="bigbtn" id="btnCfgSave" style="margin:0;">保存して接続テスト</button>
+    <button class="bigbtn secondary" id="btnCfgClose" style="margin:0;">閉じる</button>
+  </div>
+  <p id="cfgStatus" style="margin-top:10px;"></p>
+</dialog>
+
+<script>
+'use strict';
+const PAY_METHODS = ['現金', 'カード', 'チャージ残高から', '不明'];
+const GOODS_FALLBACK = ['肉類', '魚介', '野菜', '果物', '乳卵', '飲料', '菓子', '調理食品', '酒'];
+// デモだけで使うカテゴリ（つないだ後は、シートの設定タブの物を使う）
+const DEMO_CATEGORIES = [{ id: 'C03', name: '食事（外食・持ち帰り）', big: '食' }, { id: 'C04', name: '食品・食材', big: '食' }, { id: 'C21', name: '未分類（内容確認中）', big: '未分類' }];
+
+const $ = (id) => document.getElementById(id);
+const views = ['viewIdle','viewAnalyzing','viewReview','viewSaving','viewDone'];
+const state = { imageB64: null, imageUrl: null, photoHash: null, raw: '', ai: {}, seq: 0, requestId: null, saving: false, pay: '', meta: null };
+
+function newId() {
+  return (crypto.randomUUID) ? crypto.randomUUID()
+    : 'r-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+const cfg = {
+  get url()   { return localStorage.getItem('rs_gasUrl') || ''; },
+  set url(v)  { localStorage.setItem('rs_gasUrl', v); },
+  get token() { return localStorage.getItem('rs_token') || ''; },
+  set token(v){ localStorage.setItem('rs_token', v); },
+  // カテゴリ・場所の種類・品目（ping か analyze の応答の写し。シートの設定が元）
+  get meta()  { try { return JSON.parse(localStorage.getItem('rs_meta')) || null; } catch { return null; } },
+  set meta(v) { localStorage.setItem('rs_meta', JSON.stringify(v)); },
+  get connected() { return !!(this.url && this.token); },
+};
+
+function show(view) {
+  views.forEach(v => $(v).classList.toggle('hidden', v !== view));
+}
+function showError(msg) {
+  $('errBox').textContent = msg;
+  $('errBox').classList.remove('hidden');
+}
+function clearError() { $('errBox').classList.add('hidden'); }
+
+function refreshMode() {
+  $('demoBanner').classList.toggle('hidden', cfg.connected);
+  $('btnDemo').classList.toggle('hidden', cfg.connected);
+}
+
+function meta() {
+  const m = state.meta || cfg.meta;
+  if (cfg.connected && m && m.categories && m.categories.length) return m;
+  return { categories: DEMO_CATEGORIES, placeKinds: ['コンビニ', 'スーパー', 'カフェ'], goodsKinds: GOODS_FALLBACK };
+}
+function keepMeta(res) {
+  if (!res || !res.categories) return;
+  state.meta = { categories: res.categories, placeKinds: res.placeKinds || [], goodsKinds: res.goodsKinds || GOODS_FALLBACK };
+  cfg.meta = state.meta;
+}
+
+function option(sel, value, text, selected) {
+  const o = document.createElement('option');
+  o.value = value; o.textContent = text;
+  if (selected) o.selected = true;
+  sel.appendChild(o);
+}
+function fillSelects(catId, goods) {
+  const m = meta();
+  const sel = $('fCategory');
+  sel.innerHTML = '';
+  option(sel, '', '— 選択してください —', !catId);
+  m.categories.forEach(c => option(sel, c.id, c.name, c.id === catId));
+  const g = $('fGoods');
+  g.innerHTML = '';
+  option(g, '', '（なし）', !goods);
+  m.goodsKinds.forEach(k => option(g, k, k, k === goods));
+  const dl = $('placeKinds');
+  dl.innerHTML = '';
+  m.placeKinds.forEach(k => { const o = document.createElement('option'); o.value = k; dl.appendChild(o); });
+}
+
+async function api(body, timeoutMs = 90000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // preflight回避（GASはOPTIONS非対応）
+      body: JSON.stringify(Object.assign({ token: cfg.token }, body)),
+      redirect: 'follow',
+      signal: ctrl.signal,
+    });
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); }
+    catch { throw new Error('サーバー応答がJSONではありません: ' + text.slice(0, 120)); }
+    if (!data.ok) { const e = new Error(data.error || '不明なエラー'); e.code = data.code || ''; throw e; }
+    return data;
+  } finally { clearTimeout(timer); }
+}
+
+// ---- 画像の縮小（長辺1280px・JPEG）。EXIF回転はcreateImageBitmap優先で補正 ----
+const MAX_FILE_BYTES = 30 * 1024 * 1024;
+
+function renderToJpeg(source, w0, h0) {
+  const MAX = 1280;
+  const scale = Math.min(1, MAX / Math.max(w0, h0));
+  const w = Math.round(w0 * scale), h = Math.round(h0 * scale);
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  cv.getContext('2d').drawImage(source, 0, 0, w, h);
+  const dataUrl = cv.toDataURL('image/jpeg', 0.85);
+  return { b64: dataUrl.split(',')[1], dataUrl };
+}
+
+async function downscale(file) {
+  if (file.size > MAX_FILE_BYTES) throw new Error('画像が大きすぎます（30MBまで）');
+  if (window.createImageBitmap) {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const out = renderToJpeg(bmp, bmp.width, bmp.height);
+      bmp.close();
+      return out;
+    } catch (_) { /* HEIC等で失敗したら下のImg経路へ */ }
+  }
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try { resolve(renderToJpeg(img, img.naturalWidth, img.naturalHeight)); }
+      catch (err) { reject(err); }
+      finally { URL.revokeObjectURL(url); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('画像を読み込めませんでした（HEICの場合は設定→カメラ→フォーマットを「互換性優先」に）')); };
+    img.src = url;
+  });
+}
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+// ---- フロー ----
+async function handleFile(file) {
+  if (!file) return;
+  clearError();
+  const mySeq = ++state.seq; // 途中で別の画像が選ばれたら、古い方の結果は捨てる
+  try {
+    const { b64, dataUrl } = await downscale(file);
+    if (mySeq !== state.seq) return;
+    state.imageB64 = b64; state.imageUrl = dataUrl; state.photoHash = null; state.raw = '';
+    $('thumbA').src = dataUrl; $('thumbR').src = dataUrl;
+    show('viewAnalyzing');
+    let fields;
+    if (cfg.connected) {
+      const res = await api({ action: 'analyze', image: { mime: 'image/jpeg', data: b64 } });
+      keepMeta(res);
+      state.photoHash = res.photoHash; state.raw = res.raw || '';
+      fields = res.fields || {};
+    } else {
+      fields = await demoAnalyze();
+    }
+    if (mySeq !== state.seq) return;
+    enterReview(fields);
+  } catch (err) {
+    if (mySeq !== state.seq) return;
+    show('viewIdle');
+    showError('読み取りに失敗しました: ' + err.message);
+  }
+}
+
+function demoAnalyze() {
+  return new Promise(r => setTimeout(() => r({
+    date: todayStr(), store: '全家便利商店 (デモ)', total: 128, currency: 'TWD', payMethod: 'カード', categoryId: 'C03', placeKind: 'コンビニ',
+    items: [{ name: '御飯糰', amount: 35, goodsKind: '調理食品' }, { name: '拿鐵', amount: 45, goodsKind: '飲料' }, { name: '洋芋片', amount: 48, goodsKind: '菓子' }],
+    invoiceNo: null, confidence: 'high', note: 'これはデモの結果です。',
+  }), 900));
+}
+
+function setPay(v) {
+  state.pay = PAY_METHODS.includes(v) ? v : '';
+  document.querySelectorAll('#fPay .pill').forEach(b => b.classList.toggle('on', b.dataset.v === state.pay));
+}
+
+function addItemRow(it) {
+  const m = meta();
+  const r = document.createElement('div');
+  r.className = 'r';
+  const name = document.createElement('input'); name.type = 'text'; name.value = (it && it.name) || ''; name.autocomplete = 'off'; name.className = 'iName';
+  const amt = document.createElement('input'); amt.type = 'number'; amt.inputMode = 'decimal'; amt.step = 'any'; amt.className = 'num iAmt';
+  amt.value = (it && typeof it.amount === 'number') ? it.amount : '';
+  const g = document.createElement('select'); g.className = 'iGoods';
+  option(g, '', '—', !(it && it.goodsKind));
+  m.goodsKinds.forEach(k => option(g, k, k, it && it.goodsKind === k));
+  const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = '✕'; del.setAttribute('aria-label', 'この行を消す');
+  del.addEventListener('click', () => { r.remove(); updateSum(); });
+  [name, amt].forEach(x => x.addEventListener('input', updateSum));
+  r.append(name, amt, g, del);
+  $('fItems').appendChild(r);
+}
+
+// 内訳を読む＝{rows, ok}。品名と金額のどちらかが入っている行だけ数える。合計＝金額の時だけ送る（合わなければ内訳は送らず保留＝設計案 §12-8）
+function readItems() {
+  const rows = [];
+  let incomplete = false;
+  document.querySelectorAll('#fItems .r').forEach((r, i) => {
+    if (i === 0) return;
+    const name = r.querySelector('.iName').value.trim(), a = r.querySelector('.iAmt').value.trim(), gk = r.querySelector('.iGoods').value;
+    if (!name && a === '') return;
+    if (!name || a === '' || !isFinite(Number(a))) { incomplete = true; return; }
+    rows.push({ name, amount: Number(a), goodsKind: gk });
+  });
+  const total = Number($('fAmount').value);
+  const sum = Math.round(rows.reduce((s, x) => s + x.amount, 0) * 100) / 100;
+  return { rows, sum, total, incomplete, ok: rows.length > 0 && !incomplete && isFinite(total) && Math.abs(sum - total) < 0.005 };
+}
+function fmt(n) { return isFinite(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'; }
+function updateSum() {
+  const it = readItems();
+  const el = $('fSum');
+  if (!it.rows.length && !it.incomplete) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  el.classList.toggle('bad', !it.ok);
+  if (it.incomplete) el.textContent = '内訳に空の欄があります（このままだと内訳は送らず保留）';
+  else if (it.ok) el.textContent = '内訳の合計 ' + fmt(it.sum) + ' ＝ 金額 ' + fmt(it.total) + ' ✓';
+  else el.textContent = '内訳の合計 ' + fmt(it.sum) + ' ≠ 金額 ' + fmt(it.total) + '（合わないので内訳は送らず保留）';
+}
+
+function enterReview(fields) {
+  state.requestId = newId(); // この確認画面の番号。送り直しても同じ番号＝シートの側で二重にしない（違う中身は断る）
+  state.ai = { raw: state.raw, confidence: fields.confidence || '', note: (fields.note || '').trim() };
+  const items = Array.isArray(fields.items) ? fields.items : [];
+  const kinds = [...new Set(items.map(x => x.goodsKind).filter(Boolean))];
+  $('fDate').value = fields.date || todayStr();
+  $('fItem').value = fields.store || '';
+  $('fAmount').value = (typeof fields.total === 'number') ? fields.total : '';
+  $('fCurrency').value = fields.currency || 'TWD';
+  setPay(fields.payMethod || '');
+  fillSelects(fields.categoryId || '', (items.length && kinds.length === 1 && items.every(x => x.goodsKind === kinds[0])) ? kinds[0] : '');
+  $('fPlace').value = fields.placeKind || '';
+  document.querySelectorAll('#fItems .r').forEach((r, i) => { if (i > 0) r.remove(); });
+  items.forEach(addItemRow);
+  updateSum();
+  $('fInvoice').value = fields.invoiceNo || '';
+  $('fNote').value = '';
+  const note = state.ai.note;
+  $('aiNote').textContent = note;
+  $('aiNote').classList.toggle('hidden', !note);
+  $('aiConf').textContent = fields.confidence ? 'AI の確信度: ' + fields.confidence : '';
+  show('viewReview');
+}
+
+async function record() {
+  if (state.saving) return; // 二重タップガード
+  clearError();
+  const it = readItems();
+  const candidate = {
+    date: $('fDate').value,
+    item: $('fItem').value.trim(),
+    amount: Number($('fAmount').value),
+    currency: $('fCurrency').value,
+    payMethod: state.pay,
+    catId: $('fCategory').value,
+    placeKind: $('fPlace').value.trim(),
+    goodsKind: $('fGoods').value,
+    breakdown: it.ok ? it.rows : [],
+    invoiceNo: $('fInvoice').value.trim().toUpperCase(),
+    note: $('fNote').value.trim(),
+  };
+  if (!candidate.date) return showError('日付を入れてください');
+  if (!candidate.item) return showError('店を入れてください');
+  if (!isFinite(candidate.amount) || candidate.amount <= 0) return showError('金額を確かめてください');
+  if (!candidate.payMethod) return showError('払い方を1つ選んでください');
+  if (!candidate.catId) return showError('カテゴリを選んでください');
+  if (candidate.invoiceNo && !/^[A-Z]{2}-\d{8}$/.test(candidate.invoiceNo)) return showError('發票番号は AB-12345678 の形で入れてください（無ければ空のまま）');
+  state.saving = true;
+  $('btnRecord').disabled = true;
+  show('viewSaving');
+  try {
+    const head = candidate.item + ' ' + fmt(candidate.amount) + ' ' + candidate.currency + '・' + candidate.payMethod;
+    $('doneSame').classList.add('hidden');
+    $('donePending').classList.add('hidden');
+    if (cfg.connected) {
+      if (!state.imageB64 || !state.photoHash) throw new Error('写真がありません。「やり直す」から撮り直してください');
+      const res = await api({ action: 'record', requestId: state.requestId, candidate, image: { mime: 'image/jpeg', data: state.imageB64 }, photoHash: state.photoHash, ai: state.ai });
+      $('doneDetail').textContent = head + '\n候補の番号 ' + res.candId.slice(0, 12) + '…・写真はドライブに保存'
+        + (res.duplicate ? '\n（前の送信が届いていたので、二重にはしていません）' : '');
+      if (res.samePhoto && res.samePhoto.length) {
+        $('doneSame').textContent = '同じ写真の候補がもう ' + res.samePhoto.length + ' 件あります（' + res.samePhoto.map(x => x.slice(0, 12) + '…').join('・') + '）。確かめる時に1つにまとめます。';
+        $('doneSame').classList.remove('hidden');
+      }
+      if (res.pending) {
+        const d = res.pending.oldestDate ? '（いちばん古いのは ' + Number(res.pending.oldestDate.slice(5, 7)) + '/' + Number(res.pending.oldestDate.slice(8, 10)) + '）' : '';
+        $('donePending').textContent = '承認待ちの候補: ' + res.pending.count + ' 件' + d;
+        $('donePending').classList.remove('hidden');
+      }
+    } else {
+      await new Promise(r => setTimeout(r, 700));
+      $('doneDetail').textContent = '（デモ: 実際には送っていません）' + head;
+    }
+    show('viewDone');
+  } catch (err) {
+    show('viewReview');
+    if (err.code === 'conflict') showError(err.message);
+    else showError('送れませんでした: ' + err.message + '\nもう一度「候補として送る」を押すと送り直します（同じレシートが2件になることはありません）。');
+  } finally {
+    state.saving = false;
+    $('btnRecord').disabled = false;
+  }
+}
+
+// ---- 設定 ----
+function openSettings() {
+  $('cfgUrl').value = cfg.url;
+  $('cfgToken').value = cfg.token;
+  $('cfgStatus').textContent = '';
+  $('dlgSettings').showModal();
+}
+async function saveSettings() {
+  cfg.url = $('cfgUrl').value.trim();
+  cfg.token = $('cfgToken').value.trim();
+  refreshMode();
+  if (!cfg.connected) { $('cfgStatus').textContent = 'URL と合言葉を両方入れると確かめます（空ならデモモード）。'; return; }
+  $('cfgStatus').textContent = '接続を確かめています…';
+  try {
+    const res = await api({ action: 'ping' }, 20000);
+    keepMeta(res);
+    $('cfgStatus').textContent = '✅ 接続OK: ' + res.sheet.name + '（' + (res.sheet.label || '?') + '）・カテゴリ ' + (res.categories || []).length + '種';
+  } catch (err) {
+    $('cfgStatus').textContent = '❌ 接続できません: ' + err.message;
+  }
+}
+
+// ---- イベント ----
+$('btnCamera').addEventListener('click', () => $('fileCamera').click());
+$('btnLibrary').addEventListener('click', () => $('fileLibrary').click());
+$('fileCamera').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
+$('fileLibrary').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
+$('btnDemo').addEventListener('click', async () => {
+  clearError();
+  const mySeq = ++state.seq;
+  state.imageUrl = null; state.imageB64 = null; state.photoHash = null; state.raw = '';
+  $('thumbA').removeAttribute('src'); $('thumbR').removeAttribute('src');
+  show('viewAnalyzing');
+  const fields = await demoAnalyze();
+  if (mySeq !== state.seq) return;
+  enterReview(fields);
+});
+document.querySelectorAll('#fPay .pill').forEach(b => b.addEventListener('click', () => setPay(b.dataset.v)));
+$('btnAddRow').addEventListener('click', () => { addItemRow(null); updateSum(); });
+$('fAmount').addEventListener('input', updateSum);
+$('btnRecord').addEventListener('click', record);
+$('btnRedo').addEventListener('click', () => { clearError(); show('viewIdle'); });
+$('btnAgain').addEventListener('click', () => { clearError(); show('viewIdle'); });
+$('btnSettings').addEventListener('click', openSettings);
+$('btnCfgSave').addEventListener('click', saveSettings);
+$('btnCfgClose').addEventListener('click', () => $('dlgSettings').close());
+
+refreshMode();
+show('viewIdle');
+</script>
+</body>
+</html>
