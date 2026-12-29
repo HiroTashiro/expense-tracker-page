@@ -39,10 +39,11 @@
   .bigbtn:disabled { opacity: .5; pointer-events: none; }
   .ghost { background: none; border: none; color: var(--muted); font-size: 14px; text-decoration: underline; display: block; margin: 8px auto; cursor: pointer; }
   label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
-  input, select {
+  input, select, textarea {
     width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--line);
     border-radius: 10px; background: #fff; color: var(--text);
   }
+  textarea { display: block; font-family: inherit; line-height: 1.35; resize: none; overflow: hidden; overflow-wrap: anywhere; }
   .row2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; }
   .thumb { width: 100%; max-height: 180px; object-fit: contain; border-radius: 10px; background: #eef0f1; }
   .spin {
@@ -72,12 +73,25 @@
   .pill.on { border-color: var(--brand); color: var(--brand-dark); font-weight: 700; background: #e6f4f1; }
   .pill small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 400; }
   .items { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  .items .r { display: grid; grid-template-columns: 1.2fr .75fr 1.2fr 22px; gap: 5px; padding: 6px; border-top: 1px solid var(--line); align-items: center; }
-  .items .r:first-child { border-top: none; font-size: 11px; color: var(--muted); padding: 8px; }
-  .items input, .items select { padding: 8px 6px; font-size: 15px; }
-  .items select { padding: 8px 2px; font-size: 14px; }
-  .items input.num { text-align: right; }
-  .items .del { background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+  /* 内訳の行（設計案 §12-17 の案2）: 閉じた行＝レシートの並びの字（品名は折り返して全部見せる）・開いた行（1つだけ）＝入力欄。入力欄は 16px（小さいと iPhone の Safari が画面を拡大する） */
+  .items .r + .r { border-top: 1px solid var(--line); }
+  .items .line { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: start; width: 100%; min-height: 44px; padding: 11px 12px; background: none; border: none;
+    font: inherit; font-size: 15px; line-height: 1.4; text-align: left; color: inherit; cursor: pointer; }
+  .items .line .nm { overflow-wrap: anywhere; }
+  .items .line .nm.empty { color: var(--danger); }
+  .items .line .am { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .items .chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .items .chip { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: #eef0f1; color: #4b5563; }
+  .items .chip.cat { background: #e6f4f1; color: var(--brand-dark); }
+  .items .edit { padding: 10px 12px 12px; background: #f3faf8; outline: none; }
+  .items .edit label { margin: 8px 0 3px; }
+  .items .edit > label:first-child { margin-top: 0; }
+  .items .edit input, .items .edit select, .items .edit textarea { padding: 10px; }
+  .items .e2 { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
+  .items .eact { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  .items .rm { background: none; border: none; color: var(--danger); font: inherit; font-size: 14px; min-height: 44px; padding: 10px 4px; cursor: pointer; }
+  .items .close { background: #fff; border: 1.5px solid var(--brand); color: var(--brand-dark); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 9px 22px; cursor: pointer; }
+  .hint { font-size: 12px; color: var(--muted); margin: 0 0 6px; }
   .sum { font-size: 13px; margin-top: 6px; color: var(--ok); }
   .sum.bad { color: var(--danger); }
   .add { background: none; border: none; font-size: 14px; color: var(--brand-dark); margin-top: 8px; cursor: pointer; padding: 4px 0; }
@@ -149,7 +163,8 @@
       <label>品目の種類（1種類のとき。混ざっていれば下の内訳で）</label>
       <select id="fGoods"></select>
       <label>内訳（品名ごとの金額）</label>
-      <div class="items" id="fItems"><div class="r"><span>品名</span><span>金額</span><span>品目の種類</span><span></span></div></div>
+      <p class="hint" id="fItemsHint">行を押すと直せます。</p>
+      <div class="items" id="fItems"></div>
       <div class="sum hidden" id="fSum"></div>
       <button type="button" class="add" id="btnAddRow">＋ 行を足す</button>
       <label>發票番号（あれば）</label>
@@ -200,13 +215,14 @@
 <script>
 'use strict';
 const PAY_METHODS = ['現金', 'カード', 'チャージ残高から', '不明'];
+const MAX_NAME = 500; // 内訳の品名の上限（gas/Code.gs の RS_MAX_NAME と同じ数＝設計案 §12-18）
 const GOODS_FALLBACK = ['肉類', '魚介', '野菜', '果物', '乳卵', '飲料', '菓子', '調理食品', '酒'];
 // デモだけで使うカテゴリ（つないだ後は、シートの設定タブの物を使う）
-const DEMO_CATEGORIES = [{ id: 'C03', name: '食事（外食・持ち帰り）', big: '食' }, { id: 'C04', name: '食品・食材', big: '食' }, { id: 'C21', name: '未分類（内容確認中）', big: '未分類' }];
+const DEMO_CATEGORIES = [{ id: 'C03', name: '食事（外食・持ち帰り）', big: '食' }, { id: 'C04', name: '食品・食材', big: '食' }, { id: 'C17', name: '日用品・住まいの物', big: '暮らしの物' }, { id: 'C21', name: '未分類（内容確認中）', big: '未分類' }];
 
 const $ = (id) => document.getElementById(id);
 const views = ['viewIdle','viewAnalyzing','viewReview','viewSaving','viewDone'];
-const state = { imageB64: null, imageUrl: null, photoHash: null, raw: '', ai: {}, seq: 0, requestId: null, saving: false, pay: '', meta: null };
+const state = { imageB64: null, imageUrl: null, photoHash: null, raw: '', ai: {}, seq: 0, requestId: null, saving: false, pay: '', meta: null, items: [], openItem: -1 };
 
 function newId() {
   return (crypto.randomUUID) ? crypto.randomUUID()
@@ -364,7 +380,7 @@ async function handleFile(file) {
 function demoAnalyze() {
   return new Promise(r => setTimeout(() => r({
     date: todayStr(), store: '全家便利商店 (デモ)', total: 128, currency: 'TWD', payMethod: 'カード', categoryId: 'C03', placeKind: 'コンビニ',
-    items: [{ name: '御飯糰', amount: 35, goodsKind: '調理食品' }, { name: '拿鐵', amount: 45, goodsKind: '飲料' }, { name: '洋芋片', amount: 48, goodsKind: '菓子' }],
+    items: [{ name: '御飯糰', amount: 35, goodsKind: '調理食品' }, { name: '拿鐵', amount: 45, goodsKind: '飲料' }, { name: '舒潔 抽取式衛生紙 100抽x1包', amount: 48, goodsKind: null, categoryId: 'C17' }],
     invoiceNo: null, confidence: 'high', note: 'これはデモの結果です。',
   }), 900));
 }
@@ -374,48 +390,111 @@ function setPay(v) {
   document.querySelectorAll('#fPay .pill').forEach(b => b.classList.toggle('on', b.dataset.v === state.pay));
 }
 
-function addItemRow(it) {
-  const m = meta();
-  const r = document.createElement('div');
-  r.className = 'r';
-  const name = document.createElement('input'); name.type = 'text'; name.value = (it && it.name) || ''; name.autocomplete = 'off'; name.className = 'iName';
-  const amt = document.createElement('input'); amt.type = 'number'; amt.inputMode = 'decimal'; amt.step = 'any'; amt.className = 'num iAmt';
-  amt.value = (it && typeof it.amount === 'number') ? it.amount : '';
-  const g = document.createElement('select'); g.className = 'iGoods';
-  option(g, '', '—', !(it && it.goodsKind));
-  m.goodsKinds.forEach(k => option(g, k, k, it && it.goodsKind === k));
-  const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = '✕'; del.setAttribute('aria-label', 'この行を消す');
-  del.addEventListener('click', () => { r.remove(); updateSum(); });
-  [name, amt].forEach(x => x.addEventListener('input', updateSum));
-  r.append(name, amt, g, del);
-  $('fItems').appendChild(r);
+// ---- 内訳（設計案 §12-17 の案2・§12-18）。中身は state.items が持つ（閉じた行には入力欄が無い）。1行＝{name, amount（打った字のまま）, goodsKind, catId（空＝上のカテゴリと同じ）} ----
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (tag === 'button') e.type = 'button';
+  return e;
+}
+const oneLine = (s) => s.replace(/\s*[\r\n]+\s*/g, ' ').trim(); // 品名は1行の字（折り返しは見せ方だけ）
+const catName = (id) => (meta().categories.find(c => c.id === id) || { name: id }).name;
+// その行だけのカテゴリ（上のカテゴリと同じ・選んでいない行は空）
+const ownCat = (it) => (it.catId && it.catId !== $('fCategory').value) ? it.catId : '';
+
+function closedRow(it, i) {
+  const b = el('button', 'line');
+  b.setAttribute('aria-expanded', 'false');
+  const name = oneLine(it.name);
+  b.append(el('span', name ? 'nm' : 'nm empty', name || '（品名が空です）'), el('span', 'am', it.amount === '' ? '—' : fmt(Number(it.amount))));
+  if (it.goodsKind || ownCat(it)) {
+    const chips = el('span', 'chips');
+    if (it.goodsKind) chips.append(el('span', 'chip', it.goodsKind));
+    if (ownCat(it)) chips.append(el('span', 'chip cat', catName(it.catId)));
+    b.append(chips);
+  }
+  b.addEventListener('click', () => openItem(i));
+  return b;
+}
+function openRow(it, i) {
+  const box = el('div', 'edit');
+  box.tabIndex = -1;
+  const field = (id, text, input) => { const l = el('label', '', text); l.htmlFor = input.id = id; return [l, input]; };
+  const name = el('textarea'); name.rows = 1; name.maxLength = MAX_NAME; name.value = it.name; name.autocomplete = 'off';
+  name.addEventListener('input', () => { it.name = name.value; grow(name); updateSum(); });
+  name.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) e.preventDefault(); }); // 品名に改行を入れない（変換の確定の Enter は止めない）
+  const amt = el('input'); amt.type = 'number'; amt.inputMode = 'decimal'; amt.step = 'any'; amt.value = it.amount;
+  amt.addEventListener('input', () => { it.amount = amt.value; updateSum(); });
+  const g = el('select');
+  option(g, '', '（なし）', !it.goodsKind);
+  meta().goodsKinds.forEach(k => option(g, k, k, it.goodsKind === k));
+  g.addEventListener('change', () => { it.goodsKind = g.value; });
+  const c = el('select'), parent = $('fCategory').value, now = ownCat(it) || parent;
+  if (!parent) option(c, '', '— 上のカテゴリと同じ —', !now);
+  meta().categories.forEach(x => option(c, x.id, x.name, x.id === now));
+  c.addEventListener('change', () => { it.catId = c.value === $('fCategory').value ? '' : c.value; }); // 上と同じ物を選んだら空に戻す＝上のカテゴリに付いていく
+  const e2 = el('div', 'e2'), left = el('div'), right = el('div');
+  left.append(...field('iAmt', '金額', amt)); right.append(...field('iGoods', '品目の種類', g));
+  e2.append(left, right);
+  const act = el('div', 'eact'), rm = el('button', 'rm', 'この行を消す'), close = el('button', 'close', '閉じる');
+  rm.addEventListener('click', () => { state.items.splice(i, 1); openItem(-1); });
+  close.setAttribute('aria-expanded', 'true');
+  close.addEventListener('click', () => openItem(-1, i));
+  act.append(rm, close);
+  box.append(...field('iName', '品名', name), e2, ...field('iCat', 'カテゴリ（この行だけ別にする時）', c), act);
+  return box;
+}
+// 品名の欄を、中の字の高さに合わせて伸ばす（枠の線の分を足す）
+function grow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; }
+
+function renderItems() {
+  const box = $('fItems');
+  box.replaceChildren(...state.items.map((it, i) => { const r = el('div', 'r'); r.append(i === state.openItem ? openRow(it, i) : closedRow(it, i)); return r; }));
+  $('fItemsHint').classList.toggle('hidden', !state.items.length);
+  box.classList.toggle('hidden', !state.items.length);
+  if ($('iName')) grow($('iName'));
+  updateSum();
+}
+// i 行目を開く（-1＝全部閉じる）。開くのは一度に1行だけ。上の行が閉じて高さが変わっても、押した行を画面の同じ高さに残す
+function openItem(i, back) {
+  const at = i >= 0 ? i : back, before = $('fItems').children[at];
+  const y = before ? before.getBoundingClientRect().top : null;
+  state.openItem = i;
+  renderItems();
+  const after = $('fItems').children[at];
+  if (!after) return;
+  if (y !== null) window.scrollBy(0, after.getBoundingClientRect().top - y);
+  after.firstChild.focus({ preventScroll: true }); // 入力欄には入れない（iPhone でキーボードが勝手に出ないように）
 }
 
 // 内訳を読む＝{rows, ok}。品名と金額のどちらかが入っている行だけ数える。合計＝金額の時だけ送る（合わなければ内訳は送らず保留＝設計案 §12-8）
 function readItems() {
   const rows = [];
-  let incomplete = false;
-  document.querySelectorAll('#fItems .r').forEach((r, i) => {
-    if (i === 0) return;
-    const name = r.querySelector('.iName').value.trim(), a = r.querySelector('.iAmt').value.trim(), gk = r.querySelector('.iGoods').value;
+  let incomplete = false, count = 0;
+  state.items.forEach(it => {
+    const name = oneLine(it.name), a = it.amount;
     if (!name && a === '') return;
+    count++;
     if (!name || a === '' || !isFinite(Number(a))) { incomplete = true; return; }
-    rows.push({ name, amount: Number(a), goodsKind: gk });
+    const row = { name, amount: Number(a), goodsKind: it.goodsKind };
+    if (ownCat(it)) row.catId = it.catId;
+    rows.push(row);
   });
   const total = Number($('fAmount').value);
   const sum = Math.round(rows.reduce((s, x) => s + x.amount, 0) * 100) / 100;
-  return { rows, sum, total, incomplete, ok: rows.length > 0 && !incomplete && isFinite(total) && Math.abs(sum - total) < 0.005 };
+  return { rows, count, sum, total, incomplete, ok: rows.length > 0 && !incomplete && isFinite(total) && Math.abs(sum - total) < 0.005 };
 }
 function fmt(n) { return isFinite(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'; }
 function updateSum() {
   const it = readItems();
-  const el = $('fSum');
-  if (!it.rows.length && !it.incomplete) { el.classList.add('hidden'); return; }
-  el.classList.remove('hidden');
-  el.classList.toggle('bad', !it.ok);
-  if (it.incomplete) el.textContent = '内訳に空の欄があります（このままだと内訳は送らず保留）';
-  else if (it.ok) el.textContent = '内訳の合計 ' + fmt(it.sum) + ' ＝ 金額 ' + fmt(it.total) + ' ✓';
-  else el.textContent = '内訳の合計 ' + fmt(it.sum) + ' ≠ 金額 ' + fmt(it.total) + '（合わないので内訳は送らず保留）';
+  const box = $('fSum'), head = '内訳 ' + it.count + '行の合計 ' + fmt(it.sum);
+  if (!it.count) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  box.classList.toggle('bad', !it.ok);
+  if (it.incomplete) box.textContent = '内訳に空の欄があります（このままだと内訳は送らず保留）';
+  else if (it.ok) box.textContent = head + ' ＝ 金額 ' + fmt(it.total) + ' ✓';
+  else box.textContent = head + ' ≠ 金額 ' + fmt(it.total) + '（合わないので内訳は送らず保留）';
 }
 
 function enterReview(fields) {
@@ -430,9 +509,10 @@ function enterReview(fields) {
   setPay(fields.payMethod || '');
   fillSelects(fields.categoryId || '', (items.length && kinds.length === 1 && items.every(x => x.goodsKind === kinds[0])) ? kinds[0] : '');
   $('fPlace').value = fields.placeKind || '';
-  document.querySelectorAll('#fItems .r').forEach((r, i) => { if (i > 0) r.remove(); });
-  items.forEach(addItemRow);
-  updateSum();
+  // 読む AI が候補のカテゴリと同じ番号を返した行は、空（上のカテゴリに付いていく）にする
+  state.items = items.map(x => ({ name: x.name || '', amount: typeof x.amount === 'number' ? String(x.amount) : '', goodsKind: x.goodsKind || '', catId: (x.categoryId && x.categoryId !== fields.categoryId) ? x.categoryId : '' }));
+  state.openItem = -1;
+  renderItems();
   $('fInvoice').value = fields.invoiceNo || '';
   $('fNote').value = '';
   const note = state.ai.note;
@@ -539,7 +619,9 @@ $('btnDemo').addEventListener('click', async () => {
   enterReview(fields);
 });
 document.querySelectorAll('#fPay .pill').forEach(b => b.addEventListener('click', () => setPay(b.dataset.v)));
-$('btnAddRow').addEventListener('click', () => { addItemRow(null); updateSum(); });
+$('btnAddRow').addEventListener('click', () => { state.items.push({ name: '', amount: '', goodsKind: '', catId: '' }); openItem(state.items.length - 1); });
+$('fCategory').addEventListener('change', renderItems); // 上のカテゴリを変えたら、行の札と欄を付け直す
+window.addEventListener('resize', () => { if ($('iName')) grow($('iName')); });
 $('fAmount').addEventListener('input', updateSum);
 $('btnRecord').addEventListener('click', record);
 $('btnRedo').addEventListener('click', () => { clearError(); show('viewIdle'); });
